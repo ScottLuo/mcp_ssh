@@ -78,6 +78,15 @@ func walkRemoteDirCopy(sftpClient *sftp.Client, remoteDir, localDir string, file
 	return nil
 }
 
+// truncateToSecond truncates a time to 1-second precision. SFTP transmits
+// modification times with only 1-second resolution, so truncating local modtimes
+// to the same precision before comparison avoids false "newer" detection on
+// unchanged files (whose nanosecond modtimes would otherwise always be > the
+// SFTP-truncated remote modtime).
+func truncateToSecond(t time.Time) time.Time {
+	return t.Truncate(time.Second)
+}
+
 // walkRemoteDirTimes recursively walks a remote directory and returns a map of
 // relative file paths to their modification times.
 func walkRemoteDirTimes(sftpClient *sftp.Client, remoteDir string) (map[string]time.Time, error) {

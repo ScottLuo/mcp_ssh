@@ -263,7 +263,7 @@ func sshSyncToRemote(ctx context.Context, req *mcp.CallToolRequest, input syncTo
 			return nil
 		}
 		rel, _ := filepath.Rel(input.LocalDir, path)
-		localFiles[rel] = info.ModTime()
+		localFiles[rel] = truncateToSecond(info.ModTime())
 		return nil
 	})
 	if err != nil {
@@ -343,7 +343,7 @@ func sshSyncToLocal(ctx context.Context, req *mcp.CallToolRequest, input syncToL
 			return nil
 		}
 		rel, _ := filepath.Rel(input.LocalDir, path)
-		localFiles[rel] = info.ModTime()
+		localFiles[rel] = truncateToSecond(info.ModTime())
 		return nil
 	})
 	if err != nil {
