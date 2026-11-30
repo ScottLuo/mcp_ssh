@@ -1,0 +1,8 @@
+language: go
+kind: compiled
+entrypoint: ./mcp-ssh
+args: []
+env:
+  LOG_LEVEL: "INFO"
+  SSH_TARGETS: ""
+timeout_seconds: 60
