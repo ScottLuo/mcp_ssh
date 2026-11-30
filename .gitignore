@@ -1,0 +1,7 @@
+# Build outputs
+/mcp-ssh
+*.tar.gz
+
+# Test coverage
+coverage.out
+*.out

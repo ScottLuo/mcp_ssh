@@ -77,6 +77,72 @@ func TestIntegration_ExecuteBash_Timeout(t *testing.T) {
 	}
 }
 
+func TestIntegration_ExecuteBash_StderrCapture(t *testing.T) {
+	_, _, cfg, pm := setupIntegration(t)
+	_, out, err := sshExecuteBash(context.Background(), nil,
+		executeBashInput{TargetName: "itest", Command: `echo "err msg" >&2`}, pm, cfg)
+	if err != nil {
+		t.Fatalf("sshExecuteBash: %v", err)
+	}
+	if out.Stderr != "err msg\n" {
+		t.Errorf("stderr = %q, want %q", out.Stderr, "err msg\n")
+	}
+	if out.Stdout != "" {
+		t.Errorf("stdout = %q, want empty", out.Stdout)
+	}
+	if out.ReturnCode != 0 {
+		t.Errorf("return_code = %d, want 0", out.ReturnCode)
+	}
+}
+
+func TestIntegration_ExecuteBash_OutputCompression(t *testing.T) {
+	_, _, cfg, pm := setupIntegration(t)
+	// Simulate go test -v style output (echo lines avoid inner-quoted %s pitfalls
+	// under the tool's setsid bash -c wrapper).
+	_, out, err := sshExecuteBash(context.Background(), nil,
+		executeBashInput{
+			TargetName: "itest",
+			Command: "echo \"=== RUN TestFoo\"; echo \"--- PASS: TestFoo (0.00s)\"; echo \"=== RUN TestBar\"; echo \"--- PASS: TestBar (0.00s)\"; echo \"=== RUN TestBaz\"; echo \"--- FAIL: TestBaz (0.00s)\"; echo FAIL",
+		}, pm, cfg)
+	if err != nil {
+		t.Fatalf("sshExecuteBash: %v", err)
+	}
+	if out.Stdout == "" {
+		t.Fatal("stdout is empty, want compressed output")
+	}
+	// FAIL detail must be preserved.
+	if !strings.Contains(out.Stdout, "FAIL: TestBaz") {
+		t.Errorf("compressed output lost FAIL detail: %q", out.Stdout)
+	}
+}
+
+func TestIntegration_ExecuteBash_SpecialChars(t *testing.T) {
+	_, _, cfg, pm := setupIntegration(t)
+	_, out, err := sshExecuteBash(context.Background(), nil,
+		executeBashInput{TargetName: "itest", Command: `echo "abc" | tr 'a-z' 'A-Z'`}, pm, cfg)
+	if err != nil {
+		t.Fatalf("sshExecuteBash: %v", err)
+	}
+	if out.Stdout != "ABC\n" {
+		t.Errorf("stdout = %q, want %q", out.Stdout, "ABC\n")
+	}
+}
+
+func TestIntegration_ExecuteBash_MultipleCommands(t *testing.T) {
+	_, _, cfg, pm := setupIntegration(t)
+	_, out, err := sshExecuteBash(context.Background(), nil,
+		executeBashInput{TargetName: "itest", Command: "echo one; echo two"}, pm, cfg)
+	if err != nil {
+		t.Fatalf("sshExecuteBash: %v", err)
+	}
+	if out.Stdout != "one\ntwo\n" {
+		t.Errorf("stdout = %q, want %q", out.Stdout, "one\ntwo\n")
+	}
+	if out.ReturnCode != 0 {
+		t.Errorf("return_code = %d, want 0", out.ReturnCode)
+	}
+}
+
 func TestIntegration_ExecuteBash_OutputTruncation(t *testing.T) {
 	_, _, cfg, pm := setupIntegration(t)
 	// Produce 40000 'A' characters (> 32KB cap) that are not detected as any
