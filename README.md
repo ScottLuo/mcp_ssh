@@ -121,6 +121,21 @@ Notes:
   `tool.yaml`.
 - Ensure the binary has execute permission before packaging.
 
+### Automated Release (GitHub Actions)
+
+An automated workflow (`.github/workflows/release.yml`) is triggered on every
+push to the `main` branch. It:
+
+1. Determines the next release version by inspecting the last semver tag
+   (starts at `v0.1.0` if no tag exists, then increments the patch component).
+2. Builds a static `linux/amd64` binary with the version injected via
+   `-ldflags`.
+3. Packages the binary and `tool.yaml` into a `.tar.gz` release asset.
+4. Creates a GitHub Release tagged with the computed version.
+
+No manual intervention is required — every merge to `main` produces a new
+release automatically.
+
 ## Testing
 
 ```bash
@@ -181,4 +196,5 @@ Send an `initialize` request, then call a tool:
 | `version_test.go` | Unit test for the version default. |
 | `tool.yaml` | MCP runtime contract (language, entrypoint, env, timeout). |
 | `go.mod` / `go.sum` | Go module definition and dependency checksums. |
+| `.github/workflows/release.yml` | Automated GitHub Actions release workflow (triggered on push to `main`). |
 | `PROJECT_CONSTRAINTS.md` | Technical constraints and specifications (do not modify). |
