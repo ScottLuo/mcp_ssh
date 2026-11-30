@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.0"
+
+      - name: Determine release version
+        id: version
+        run: |
+          # Find the last semver tag reachable from HEAD on main.
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          if [ -z "$LAST_TAG" ]; then
+            # No prior tag: first release starts at v0.1.0
+            VERSION="v0.1.0"
+          else
+            # Increment the patch component by 1
+            # e.g. v0.1.0 -> v0.1.1, v0.2.3 -> v0.2.4
+            MAJOR=$(echo "$LAST_TAG" | sed 's/^v\([0-9]*\)\..*$/\1/')
+            MINOR=$(echo "$LAST_TAG" | sed 's/^v[0-9]*\.\([0-9]*\)\..*$/\1/')
+            PATCH=$(echo "$LAST_TAG" | sed 's/^v[0-9]*\.[0-9]*\.\([0-9]*\)$/\1/')
+            NEW_PATCH=$((PATCH + 1))
+            VERSION="v${MAJOR}.${MINOR}.${NEW_PATCH}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Release version: ${VERSION}"
+
+      - name: Build static binary
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+            go build -ldflags "-X main.version=${{ steps.version.outputs.version }}" \
+            -o mcp-ssh .
+          chmod +x mcp-ssh
+
+      - name: Package release artifacts
+        run: |
+          tar -czf mcp-ssh-${{ steps.version.outputs.version }}-linux-amd64.tar.gz \
+            mcp-ssh tool.yaml
+          ls -lh mcp-ssh-${{ steps.version.outputs.version }}-linux-amd64.tar.gz
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          name: "Release ${{ steps.version.outputs.version }}"
+          body: |
+            ## mcp-ssh ${{ steps.version.outputs.version }}
+
+            Automated release triggered by push to `main`.
+
+            ### Package contents
+            - `mcp-ssh` — static linux/amd64 binary (CGO_ENABLED=0, Alpine 3 compatible)
+            - `tool.yaml` — MCP runtime contract
+
+            ### Usage
+            ```bash
+            tar -xzf mcp-ssh-${{ steps.version.outputs.version }}-linux-amd64.tar.gz
+            ./mcp-ssh
+            ```
+
+          files: mcp-ssh-${{ steps.version.outputs.version }}-linux-amd64.tar.gz
+          draft: false
+          prerelease: false
