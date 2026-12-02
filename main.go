@@ -53,7 +53,7 @@ func main() {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "ssh_execute_bash",
-		Description: "Execute a bash command on a remote SSH target. Returns stdout, stderr, return_code, timed_out, truncated, and duration.",
+		Description: "Execute a bash command on a remote SSH target. The command is executed via 'bash -c' on the remote host (Linux). Pass a valid shell command string — shell features like pipes, redirects, single/double quotes, and variable expansion are all supported. Use absolute paths. For multi-step commands, chain with ';' or '&&'. Returns stdout, stderr, return_code, timed_out, truncated, and duration (ms).",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, input executeBashInput) (*mcp.CallToolResult, executeBashOutput, error) {
 		return sshExecuteBash(ctx, req, input, pm, cfg)
 	})
