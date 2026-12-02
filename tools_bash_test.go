@@ -107,3 +107,71 @@ func TestExecuteBash_SpecialChars(t *testing.T) {
 		t.Errorf("stdout = %q, want %q", out.Stdout, "ABC\n")
 	}
 }
+
+// TestExecuteBash_SingleQuotesInGrep verifies that single quotes in grep
+// patterns work correctly (the original bug: outer single-quote wrapping
+// caused premature termination when the command contained single quotes).
+func TestExecuteBash_SingleQuotesInGrep(t *testing.T) {
+	_, cfg, pm := setupFullSSHServer(t)
+	ctx := context.Background()
+
+	_, out, err := sshExecuteBash(ctx, &mcp.CallToolRequest{}, executeBashInput{
+		TargetName: "utest",
+		Command:    `echo "hello world" | grep 'hello'`,
+	}, pm, cfg)
+	if err != nil {
+		t.Fatalf("sshExecuteBash returned error: %v", err)
+	}
+	if out.Stdout != "hello world\n" {
+		t.Errorf("stdout = %q, want %q", out.Stdout, "hello world\n")
+	}
+}
+
+// TestExecuteBash_DollarAndBacktick verifies that $ and backtick in the
+// command are properly escaped so they don't expand in the outer shell.
+func TestExecuteBash_DollarAndBacktick(t *testing.T) {
+	_, cfg, pm := setupFullSSHServer(t)
+	ctx := context.Background()
+
+	// $VAR should be literal, not expanded by the outer shell
+	_, out, err := sshExecuteBash(ctx, &mcp.CallToolRequest{}, executeBashInput{
+		TargetName: "utest",
+		Command:    `echo 'value is $FOO'`,
+	}, pm, cfg)
+	if err != nil {
+		t.Fatalf("sshExecuteBash returned error: %v", err)
+	}
+	if out.Stdout != "value is $FOO\n" {
+		t.Errorf("stdout = %q, want %q", out.Stdout, "value is $FOO\n")
+	}
+
+	// backtick should be literal, not command substitution
+	_, out2, err2 := sshExecuteBash(ctx, &mcp.CallToolRequest{}, executeBashInput{
+		TargetName: "utest",
+		Command:    "echo 'tick `tick`'",
+	}, pm, cfg)
+	if err2 != nil {
+		t.Fatalf("sshExecuteBash (backtick) returned error: %v", err2)
+	}
+	if out2.Stdout != "tick `tick`\n" {
+		t.Errorf("stdout = %q, want %q", out2.Stdout, "tick `tick`\n")
+	}
+}
+
+// TestExecuteBash_Backslash verifies that backslashes in the command are
+// preserved correctly.
+func TestExecuteBash_Backslash(t *testing.T) {
+	_, cfg, pm := setupFullSSHServer(t)
+	ctx := context.Background()
+
+	_, out, err := sshExecuteBash(ctx, &mcp.CallToolRequest{}, executeBashInput{
+		TargetName: "utest",
+		Command:    `echo 'a\nb'`,
+	}, pm, cfg)
+	if err != nil {
+		t.Fatalf("sshExecuteBash returned error: %v", err)
+	}
+	if out.Stdout != "a\\nb\n" {
+		t.Errorf("stdout = %q, want %q", out.Stdout, "a\\nb\n")
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -20,6 +21,16 @@ const maxOutputSize = 32768 // 32 KB output cap
 func formatError(err error) string {
 	data, _ := json.Marshal(map[string]string{"error": err.Error()})
 	return string(data)
+}
+
+// shellDoubleQuote wraps s in double quotes, escaping characters that are
+// special inside a shell double-quoted string: backslash, ", $, backtick.
+func shellDoubleQuote(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `"`, `\"`)
+	s = strings.ReplaceAll(s, `$`, `\$`)
+	s = strings.ReplaceAll(s, "`", "\\`")
+	return `"` + s + `"`
 }
 
 // mcpErr creates an MCP error result.
@@ -62,7 +73,7 @@ func sshExecuteBash(ctx context.Context, req *mcp.CallToolRequest, input execute
 	defer func() { _ = session.Close() }()
 
 	// Wrap command for process-group isolation using setsid.
-	wrappedCmd := fmt.Sprintf("bash -c 'setsid bash -c %q'", input.Command)
+	wrappedCmd := "setsid bash -c " + shellDoubleQuote(input.Command)
 
 	var stdoutBuf, stderrBuf bytes.Buffer
 	session.Stdout = &stdoutBuf
